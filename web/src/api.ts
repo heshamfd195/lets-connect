@@ -23,6 +23,7 @@ export type PipelineReport = {
   google_contacts: number;
   google_matched: number;
   google_not_on_linkedin: number;
+  relationships?: { strong: number; medium: number; weak: number };
 };
 export type UploadResult = { file: string; kind?: string; rows?: number; error?: string };
 

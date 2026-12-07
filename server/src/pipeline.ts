@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from './db.ts';
+import { computeRelationships } from './relationships.ts';
 
 // Phase 2: turn raw uploaded rows into one clean record per person.
 // Rebuilt from scratch on every run (small data, so this stays simple and repeatable).
@@ -132,6 +133,7 @@ export type PipelineReport = {
   google_contacts: number;
   google_matched: number;
   google_not_on_linkedin: number;
+  relationships: { strong: number; medium: number; weak: number };
 };
 
 type RawRow = { member_id: number; kind: string; data: string };
@@ -266,6 +268,8 @@ export function runPipeline(): PipelineReport {
     throw err;
   }
 
+  const relationships = computeRelationships();
+
   const knownBy = new Map<string, number>();
   for (const l of links.values()) knownBy.set(l.person_id, (knownBy.get(l.person_id) ?? 0) + 1);
 
@@ -283,6 +287,7 @@ export function runPipeline(): PipelineReport {
     google_contacts: contacts.length,
     google_matched: contacts.filter((c) => c[1]).length,
     google_not_on_linkedin: contacts.filter((c) => !c[1]).length,
+    relationships,
   };
   db.prepare('INSERT INTO pipeline_runs (report) VALUES (?)').run(JSON.stringify(report));
   return report;

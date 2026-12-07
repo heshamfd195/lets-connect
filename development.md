@@ -31,9 +31,16 @@ Not yet checked: picking files with the native file dialog (the browser pane can
   456 enriched / 72 not, Google 60 matched / 15 not on LinkedIn
 - ⬜ Known gap: the report covers everyone who uploaded, not one group (group scoping comes with search)
 
-## Phase 3: Relationships
-- ⬜ Signals per member–contact: message count, warm vs cold templates, two-way, recency, Google note
-- ⬜ Strength label: strong / medium / weak
+## Phase 3: Relationships (`server/src/relationships.ts`)
+- ✅ Signals per member–contact: messages, personal vs light wording, both ways, recency, Google note kind
+- ✅ Score = 3 × personal + light + 2 if both ways + up to 2 for recency + 10 (close note) / 3 (friendly note).
+  Strong ≥ 10 *and* at least one personal message or a close note; medium ≥ 4; otherwise weak
+- ✅ Rules, not an LLM (a change from SPEC.md): consistent, explainable, and messages/notes never leave the server
+- ✅ Privacy-safe summary per route, e.g. "6 messages, mostly personal, both ways; last Aug 2026; in their
+  contacts as a close, personal relationship". No message or note text
+- ✅ MCP tool `who_knows(name, group_id?)`: people by name + routes, strongest first, optionally only via one group
+- ✅ Eval `server/eval/routes.ts`: 15/15 expected best routes (e.g. Svenja → Tom strong, Yusuf → Priya weak)
+- Fixed while checking: Tom → Amara came out strong on 3 "coffee?" messages; light contact now tops out at medium
 
 ## Phase 4: Search (MCP + Claude)
 - ⬜ MCP tool `search_network`: returns candidate profiles (allowed fields only)

@@ -3,6 +3,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { getGroup, listGroups, listMembers } from './store.ts';
 import { lastReport, runPipeline } from './pipeline.ts';
+import { routesTo } from './relationships.ts';
+import { db } from './db.ts';
 import type { Group } from './store.ts';
 
 // MCP server for Claude Code (stdio). Reads the same SQLite database as the web app.
@@ -77,6 +79,36 @@ server.registerTool(
     inputSchema: { rerun: z.boolean().optional().describe('Run the pipeline again first (default false)') },
   },
   ({ rerun }) => json(rerun ? runPipeline() : (lastReport() ?? runPipeline())),
+);
+
+server.registerTool(
+  'who_knows',
+  {
+    title: 'Who knows this person',
+    description:
+      'Find people in the pooled network by name and show who in the group knows them, and how well ' +
+      '(strong / medium / weak, strongest first). Summaries describe the pattern of contact only, never message text.',
+    inputSchema: {
+      name: z.string().min(2).describe('Full or partial name, e.g. "Svenja Albrecht" or "Svenja"'),
+      group_id: z.number().int().optional().describe('Only count routes through members of this group'),
+    },
+  },
+  ({ name, group_id }) => {
+    const members = group_id === undefined ? undefined : getGroup(group_id)?.members.map((m) => m.id);
+    const people = db
+      .prepare('SELECT id, name, headline, company, title, location FROM people WHERE name LIKE ? ORDER BY name LIMIT 10')
+      .all(`%${name}%`) as Array<{ id: string; name: string; headline: string | null; company: string | null; title: string | null; location: string | null }>;
+    return json(
+      people.map((p) => ({
+        name: p.name,
+        profile: p.id,
+        headline: p.headline,
+        current: [p.title, p.company].filter(Boolean).join(' @ ') || null,
+        location: p.location,
+        routes: routesTo(p.id, members),
+      })),
+    );
+  },
 );
 
 await server.connect(new StdioServerTransport());
