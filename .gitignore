@@ -5,3 +5,8 @@ README_DATA.md
 
 # OS
 .DS_Store
+
+# App
+node_modules/
+.data/
+dist/

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lets-connect": {
+      "command": "node",
+      "args": ["--no-warnings", "server/src/mcp.ts"]
+    }
+  }
+}
