@@ -2,6 +2,7 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { parseExportFile } from './parse.ts';
+import { lastReport, runPipeline } from './pipeline.ts';
 import {
   createGroup,
   findOrCreateMember,
@@ -68,7 +69,17 @@ app.post('/api/uploads', upload.array('files'), (req, res) => {
       return { file: file.originalname, error: (err as Error).message };
     }
   });
-  res.json({ results, uploads: listUploads(member.id) });
+  // Re-run the cleaning pipeline so the pooled network is always up to date (takes well under a second).
+  const report = results.some((r) => !('error' in r)) ? runPipeline() : lastReport();
+  res.json({ results, uploads: listUploads(member.id), report });
+});
+
+app.get('/api/pipeline', (_req, res) => {
+  res.json(lastReport() ?? runPipeline());
+});
+
+app.post('/api/pipeline/run', (_req, res) => {
+  res.json(runPipeline());
 });
 
 app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {

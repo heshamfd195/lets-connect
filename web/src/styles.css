@@ -109,3 +109,10 @@ button.secondary { background: #fff; color: var(--ink); border: 1px solid var(--
 .summary dd { margin: 0; }
 .privacy { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; }
 .privacy ul { margin: 6px 0 0; padding-left: 4px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+
+/* Clean network report */
+.quality { margin-top: 16px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.stat strong { font-size: 1.4rem; color: var(--accent); }
+.stat span { font-size: 0.9rem; font-weight: 500; }

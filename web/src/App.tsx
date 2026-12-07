@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, setMemberId } from './api.ts';
-import type { Group, InvitePreview, Member, UploadResult, UploadSummary } from './api.ts';
+import type { Group, InvitePreview, Member, PipelineReport, UploadResult, UploadSummary } from './api.ts';
 
 const DEFAULT_NAME = 'Lerato Mokoena';
 const NAME_KEY = 'lets-connect:name';
@@ -23,6 +23,7 @@ export default function App() {
   const [uploads, setUploads] = useState<UploadSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [report, setReport] = useState<PipelineReport | null>(null);
   const [joinToken, setJoinToken] = useState(joinTokenFromPath);
 
   // Pre-logged-in (no auth yet): the name is remembered locally and looked up or created on the server.
@@ -32,9 +33,10 @@ export default function App() {
       setMemberId(member.id);
       localStorage.setItem(NAME_KEY, member.name);
       setMe(member);
-      const [g, u] = await Promise.all([api.groups(), api.uploads()]);
+      const [g, u, r] = await Promise.all([api.groups(), api.uploads(), api.pipeline()]);
       setGroups(g);
       setUploads(u);
+      setReport(r);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -71,8 +73,12 @@ export default function App() {
       <main className="grid">
         <CreateGroupCard onCreated={refreshGroups} />
         <InviteCard groups={groups} />
-        <UploadCard uploads={uploads} onUploaded={(u) => (setUploads(u), void refreshGroups())} />
+        <UploadCard
+          uploads={uploads}
+          onUploaded={(u, r) => (setUploads(u), r && setReport(r), void refreshGroups())}
+        />
       </main>
+      {report && <QualityCard report={report} />}
       <GroupsSection groups={groups} me={me} />
     </div>
   );
@@ -351,7 +357,13 @@ function InviteCard({ groups }: { groups: Group[] }) {
   );
 }
 
-function UploadCard({ uploads, onUploaded }: { uploads: UploadSummary[]; onUploaded: (u: UploadSummary[]) => void }) {
+function UploadCard({
+  uploads,
+  onUploaded,
+}: {
+  uploads: UploadSummary[];
+  onUploaded: (u: UploadSummary[], r: PipelineReport | null) => void;
+}) {
   return (
     <section className="card">
       <div className="step">3</div>
@@ -367,7 +379,7 @@ function UploadCard({ uploads, onUploaded }: { uploads: UploadSummary[]; onUploa
 }
 
 /** Drop zone + file picker. Shared by the dashboard and the invite page. */
-function UploadBox({ onUploaded }: { onUploaded: (u: UploadSummary[]) => void }) {
+function UploadBox({ onUploaded }: { onUploaded: (u: UploadSummary[], r: PipelineReport | null) => void }) {
   const [results, setResults] = useState<UploadResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -378,7 +390,7 @@ function UploadBox({ onUploaded }: { onUploaded: (u: UploadSummary[]) => void })
     try {
       const res = await api.upload(files);
       setResults(res.results);
-      onUploaded(res.uploads);
+      onUploaded(res.uploads, res.report);
     } catch (err) {
       setResults([{ file: 'Upload', error: (err as Error).message }]);
     } finally {
@@ -423,6 +435,35 @@ function UploadChips({ uploads }: { uploads: UploadSummary[] }) {
         ))
       )}
     </div>
+  );
+}
+
+/** What the cleaning pipeline did to everyone's uploads (phase 2). */
+function QualityCard({ report: r }: { report: PipelineReport }) {
+  const stats: Array<[string, number, string]> = [
+    ['People', r.unique_people, `from ${r.connection_rows} connection rows across ${r.members} members`],
+    ['Known by 2+ members', r.shared_by_2_plus, 'shared contacts, merged into one record each'],
+    ['Enriched', r.enriched, `${r.not_enriched} without an enrichment profile`],
+    ['Job info updated', r.stale_snapshots, 'connection snapshot was out of date'],
+    ['Google Contacts matched', r.google_matched, `${r.google_not_on_linkedin} not on LinkedIn`],
+  ];
+  return (
+    <section className="card quality">
+      <h2>Clean network</h2>
+      <p className="muted small">
+        Removed {r.duplicates_removed} duplicate rows and {r.deleted_accounts_removed} deleted accounts; tidied{' '}
+        {r.names_cleaned} names (capitals, emojis, titles).
+      </p>
+      <div className="stats">
+        {stats.map(([label, value, hint]) => (
+          <div key={label} className="stat">
+            <strong>{value}</strong>
+            <span>{label}</span>
+            <small className="muted">{hint}</small>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
