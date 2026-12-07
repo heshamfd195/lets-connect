@@ -42,10 +42,17 @@ Not yet checked: picking files with the native file dialog (the browser pane can
 - ✅ Eval `server/eval/routes.ts`: 15/15 expected best routes (e.g. Svenja → Tom strong, Yusuf → Priya weak)
 - Fixed while checking: Tom → Amara came out strong on 3 "coffee?" messages; light contact now tops out at medium
 
-## Phase 4: Search (MCP + Claude)
-- ⬜ MCP tool `search_network`: returns candidate profiles (allowed fields only)
-- ⬜ Claude ranks, explains, and attaches the best route + other routes
-- ⬜ Run the 6 example requests and save the outputs
+## Phase 4: Search (MCP + Claude) (`server/src/search.ts`)
+- ✅ Claude turns the request into keywords → MCP tool `search_network(keywords, group_id?, as_member?)` returns
+  up to 40 candidates (profile text + routes, allowed fields only) → Claude judges every condition, ranks, explains
+- ✅ Retrieval over-includes on purpose (headline ×3, about/details/title ×2, company, skills, location);
+  traps like "Backed by great angels" are left for Claude to reject (instructions in the tool + `find_people` prompt)
+- ✅ Only people someone in the group knows; routes limited to the group; `you: true` when the asker knows them;
+  `today` returned for date windows
+- ✅ Enrichment job descriptions kept as `details` (two hold key facts: Yusuf's 24-person team, Lukas's 2025 seed)
+- ✅ Eval `server/eval/search_recall.ts`: 16/16 expected people retrieved, all in the top 5
+- ⚠️ The eval's keywords were written by me knowing the answers. The real test is Claude choosing keywords itself
+- ⬜ Run the 6 example requests through Claude Code and save the outputs
 
 ## Phase 5: Privacy + visualise
 - ⬜ Privacy block: show/hide per field or contact; MCP never returns messages, notes, emails

@@ -54,6 +54,13 @@ db.exec(`
   );
 `);
 
+// Free-text job descriptions from enrichment (rare, but they carry facts like "Raised €2.5m seed (2025)").
+try {
+  db.exec('ALTER TABLE people ADD COLUMN details TEXT');
+} catch {
+  // column already exists
+}
+
 // ---------- cleaning helpers ----------
 
 export function normaliseUrl(raw: string | undefined): string {
@@ -99,7 +106,7 @@ type Enrichment = {
   headline: string | null;
   location: string | null;
   about: string | null;
-  experience: Array<{ company?: string; title: string; start?: string; end?: string }>;
+  experience: Array<{ company?: string; title: string; start?: string; end?: string; description?: string | null }>;
   skills: string[];
   fetched_at: string;
 };
@@ -184,8 +191,8 @@ export function runPipeline(): PipelineReport {
     db.exec('DELETE FROM contacts; DELETE FROM connections; DELETE FROM people;');
 
     const insertPerson = db.prepare(
-      `INSERT INTO people (id, url, name, headline, about, location, company, title, skills, enriched_at, snapshot_stale)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO people (id, url, name, headline, about, location, company, title, skills, enriched_at, snapshot_stale, details)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const byNameKey = new Map<string, string[]>();
 
@@ -216,6 +223,7 @@ export function runPipeline(): PipelineReport {
         JSON.stringify(e?.skills ?? []),
         e?.fetched_at ?? null,
         isStale ? 1 : 0,
+        e?.experience.map((x) => x.description).filter(Boolean).join(' ') || null,
       );
       const k = nameKey(name);
       byNameKey.set(k, [...(byNameKey.get(k) ?? []), id]);
