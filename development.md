@@ -19,13 +19,17 @@ Google contacts; non-CSV files rejected), MCP tools over stdio, create group + i
 the full invite page flow as Priya, and the upload box via a simulated file drop.
 Not yet checked: picking files with the native file dialog (the browser pane can't attach local files).
 
-## Phase 2: Cleaning pipeline
-- ⬜ Skip the notes lines in Connections.csv (done at upload) and parse into tables
-- ⬜ Normalise URLs, drop duplicates and "LinkedIn Member" rows, clean names for display
-- ⬜ Merge the same person across members (one record per URL)
-- ⬜ Attach enrichment (newer `fetched_at` wins over the connection snapshot)
-- ⬜ Match Google Contacts by name (+ company)
-- ⬜ Check counts: 528 unique people, 4 duplicates, 4 deleted accounts
+## Phase 2: Cleaning pipeline (`server/src/pipeline.ts`)
+- ✅ Parse uploads into tables: `people` (one per person), `connections` (who knows whom), `contacts` (Google)
+- ✅ Normalise URLs, drop duplicates and "LinkedIn Member" rows, clean names (capitals, emojis, Dr./MBA)
+- ✅ Merge the same person across members (one record per URL)
+- ✅ Attach enrichment (newest `fetched_at` per person). Current job: headline first, then connection
+  snapshot. The enrichment job history is not used: its "current" entries are often noise
+- ✅ Match Google Contacts by name, company as tie-breaker
+- ✅ Runs after every upload; `GET /api/pipeline`, MCP tool `data_quality`; "Clean network" card on the dashboard
+- ✅ Counts match the hand analysis: 968 rows → 528 people, 4 duplicates, 4 deleted, 320 shared,
+  456 enriched / 72 not, Google 60 matched / 15 not on LinkedIn
+- ⬜ Known gap: the report covers everyone who uploaded, not one group (group scoping comes with search)
 
 ## Phase 3: Relationships
 - ⬜ Signals per member–contact: message count, warm vs cold templates, two-way, recency, Google note

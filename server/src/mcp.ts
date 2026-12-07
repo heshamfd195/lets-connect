@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { getGroup, listGroups, listMembers } from './store.ts';
+import { lastReport, runPipeline } from './pipeline.ts';
 import type { Group } from './store.ts';
 
 // MCP server for Claude Code (stdio). Reads the same SQLite database as the web app.
@@ -64,6 +65,18 @@ server.registerTool(
     for (const m of group.members) for (const u of m.uploads) totals[u.kind] = (totals[u.kind] ?? 0) + u.row_count;
     return json({ ...summariseGroup(group), raw_totals_before_cleaning: totals });
   },
+);
+
+server.registerTool(
+  'data_quality',
+  {
+    title: 'Data quality report',
+    description:
+      'What the cleaning pipeline did to the pooled data: unique people, duplicates and deleted accounts removed, ' +
+      'names cleaned, enrichment coverage, out-of-date job snapshots, and Google Contacts matched to LinkedIn.',
+    inputSchema: { rerun: z.boolean().optional().describe('Run the pipeline again first (default false)') },
+  },
+  ({ rerun }) => json(rerun ? runPipeline() : (lastReport() ?? runPipeline())),
 );
 
 await server.connect(new StdioServerTransport());
