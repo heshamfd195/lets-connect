@@ -52,14 +52,16 @@ Not yet checked: picking files with the native file dialog (the browser pane can
 - ✅ Enrichment job descriptions kept as `details` (two hold key facts: Yusuf's 24-person team, Lukas's 2025 seed)
 - ✅ Eval `server/eval/search_recall.ts`: 16/16 expected people retrieved, all in the top 5
 - ⚠️ The eval's keywords were written by me knowing the answers. The real test is Claude choosing keywords itself
-- ⬜ Run the 6 example requests through Claude Code and save the outputs
+- ✅ Ran the 6 example requests; outputs in [OUTPUTS.md](OUTPUTS.md). All 16 expected people found, all traps excluded,
+  plus one valid answer the manual analysis missed (Ole Thomsen, Ostrom, €6m seed 2025)
+- ⬜ Re-run in a fresh Claude Code session where Claude picks its own keywords
 
 ## Phase 5: Privacy + visualise
 - ⬜ Privacy block: show/hide per field or contact; MCP never returns messages, notes, emails
 - ⬜ Simple network visualiser with filters (company, role, location, member)
 
 ## Phase 6: Test (last 10 min)
-- ⬜ Run the 6 requests against the expected answers in SPEC.md
+- ✅ Run the 6 requests against the expected answers in SPEC.md (see OUTPUTS.md)
 - ⬜ Write up decisions and trade-offs
 
 ## Later
