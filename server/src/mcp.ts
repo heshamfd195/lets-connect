@@ -5,10 +5,13 @@ import { getGroup, listGroups, listMembers } from './store.ts';
 import { lastReport, runPipeline } from './pipeline.ts';
 import { routesTo } from './relationships.ts';
 import { db } from './db.ts';
+import { searchNetwork } from './search.ts';
+import { findOrCreateMember } from './store.ts';
 import type { Group } from './store.ts';
 
 // MCP server for Claude Code (stdio). Reads the same SQLite database as the web app.
-// Phase 1 exposes the group structure; search tools come in phase 4.
+// Search: Claude turns a request into keywords, search_network retrieves candidates with routes,
+// and Claude judges, ranks and explains (see the find_people prompt).
 // Privacy rule: tools never return message text, Google notes, emails or phone numbers.
 
 const server = new McpServer({ name: 'lets-connect', version: '0.1.0' });
@@ -109,6 +112,73 @@ server.registerTool(
       })),
     );
   },
+);
+
+const HOW_TO_ANSWER = `How to answer a request with search_network:
+1. Turn the request into 6-15 keywords, including synonyms and related words (e.g. "angel investor" ->
+   angel, invest, investor, pre-seed, seed, cheque, business angel, portfolio). Search once, or a few times
+   with different keywords if the first results look thin.
+2. Judge every candidate against EVERY condition in the request (role, place, sector, stage, seniority,
+   dates, availability). Read the headline, about and details text; do not trust a keyword match alone.
+   Watch for traps: founders "backed by" angels are not angels; a student "looking for internships" is not
+   a senior engineer; a fundraise outside the time window does not count (use today's date from the result).
+3. Return the people who fit, best first, usually 3-5. For each: name, current role, one-line reason that
+   quotes or paraphrases their profile, then the route: who in the group knows them and how well
+   (strong / medium / weak + the summary). If the best fit has only a weak route and another good fit has a
+   strong one, say so. Mark people the asker already knows as "you know them".
+4. For "who could introduce me to someone at X" requests, lead with the introducer.
+Never invent people or facts; only use what the tool returned.`;
+
+server.registerTool(
+  'search_network',
+  {
+    title: 'Search the pooled network',
+    description:
+      "Find candidates in the group's pooled network for a plain-English request. Pass keywords you derive " +
+      'from the request (with synonyms); returns up to 40 candidates with profile text and routes (who in the ' +
+      'group knows them, strong / medium / weak). Then judge, rank and explain.\n\n' +
+      HOW_TO_ANSWER,
+    inputSchema: {
+      keywords: z.array(z.string()).min(1).describe('Keywords and synonyms derived from the request'),
+      group_id: z.number().int().optional().describe('Search only the networks of this group (from list_groups)'),
+      as_member: z.string().optional().describe('Name of the person asking, so routes can say "you know them"'),
+      limit: z.number().int().min(5).max(80).optional().describe('Max candidates (default 40)'),
+    },
+  },
+  ({ keywords, group_id, as_member, limit }) => {
+    const group = group_id === undefined ? undefined : getGroup(group_id);
+    if (group_id !== undefined && !group) return { ...json({ error: `No group with id ${group_id}` }), isError: true };
+    const asMemberId = as_member ? findOrCreateMember(as_member).id : undefined;
+    const candidates = searchNetwork({ keywords, memberIds: group?.members.map((m) => m.id), asMemberId, limit });
+    return json({
+      today: new Date().toISOString().slice(0, 10),
+      searched: group ? `group "${group.name}" (${group.members.map((m) => m.name).join(', ')})` : 'all members',
+      candidates,
+    });
+  },
+);
+
+server.registerPrompt(
+  'find_people',
+  {
+    title: 'Find people in the pooled network',
+    description: 'Answer a request like "Angel investors in Berlin who back B2B SaaS at pre-seed" with ranked people, reasons and routes.',
+    argsSchema: {
+      request: z.string().describe('What you are looking for, in plain English'),
+      as_member: z.string().optional().describe('Your name, e.g. Lerato Mokoena'),
+    },
+  },
+  ({ request, as_member }) => ({
+    messages: [
+      {
+        role: 'user',
+        content: {
+          type: 'text',
+          text: `Request: ${request}\nAsked by: ${as_member ?? 'a group member'}\n\nUse the lets-connect search_network tool.\n${HOW_TO_ANSWER}`,
+        },
+      },
+    ],
+  }),
 );
 
 await server.connect(new StdioServerTransport());
