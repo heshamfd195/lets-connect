@@ -447,6 +447,12 @@ function QualityCard({ report: r }: { report: PipelineReport }) {
     ['Job info updated', r.stale_snapshots, 'connection snapshot was out of date'],
     ['Google Contacts matched', r.google_matched, `${r.google_not_on_linkedin} not on LinkedIn`],
   ];
+  if (r.relationships)
+    stats.push([
+      'Strong relationships',
+      r.relationships.strong,
+      `${r.relationships.medium} medium, ${r.relationships.weak} weak (connected only or light contact)`,
+    ]);
   return (
     <section className="card quality">
       <h2>Clean network</h2>
