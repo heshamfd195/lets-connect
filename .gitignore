@@ -1,0 +1,7 @@
+# Challenge data pack: kept local, not republished
+*_linkedin_export/
+enrichment/
+README_DATA.md
+
+# OS
+.DS_Store
